@@ -57,9 +57,11 @@ sz_bbase:      .res 1
 sz_phase:      .res 1
 sz_vcount:     .res 1        ; frames, counted by the interrupt at line 8 (the game loop times its passes with it)
 sz_sp:         .res 1        ; sprite to program next
-sz_tk:         .res 1        ; rank of the next object to program
+sz_ix:         .res 1        ; index (in the front buffer's arrays) of the next object to program
+sz_end:        .res 1        ; index just past the front buffer's last object
 sz_ncount:     .res 1
 sz_oc:         .res 1
+sz_vn:         .res 1          ; objects pass 1 found this frame
 sz_oi:         .res 1
 sz_key:        .res 1
 sz_keyy:       .res 1
@@ -231,23 +233,21 @@ sbf_skip:
 spr_build:
     lda #0
     sta sz_back_ready       ; the buffer being written is no longer ready: a swap now must keep the front one
+    sta sz_vn
     tax
 sb_loop:
     cpx alien_pool_max
     bcs sb_sort
-    lda #0
-    sta s_vld,x
     lda alien_active,x
-    beq sb_next
+    beq sb_off
     ldy alien_y,x
     lda spr_ymap,y
     cmp #SPR_MINLINE
-    bcc sb_next
+    bcc sb_off
     cmp #SPR_MAXLINE+1
-    bcs sb_next
-    clc
-    adc #SPR_YOFF
-    sta sz_ty
+    bcs sb_off
+    adc #SPR_YOFF           ; (carry is clear here)
+    sta sr_y,x
     lda alien_exploding,x
     beq sb_alive
     lda alien_explode_timer,x
@@ -260,24 +260,25 @@ sb_loop:
 sb_alive:
     lda alien_type,x
 sb_shape:
-    sta sz_tsh
-    lda sz_ty
-    sta sr_y,x
+    tay                     ; Y = the shape
+    clc
+    adc #$10                ; sprite pointer: shapes start at $4400
+    sta sr_ptr,x
+    lda spr_own_col,y
+    sta sr_col,x
     ldy alien_x,x            ; hardware X = 24 + 2 * x (colour pixels -> hardware pixels, 9 bits; 24 = the screen's left edge)
     lda spr_xlo_tab,y
     sta sr_xlo,x
     lda spr_xhi_tab,y
     sta sr_xhi,x
-    lda sz_tsh
-    clc
-    adc #$10                ; sprite pointer: shapes start at $4400
-    sta sr_ptr,x
-    ldy sz_tsh
-    lda spr_own_col,y
-    sta sr_col,x
     lda #1
     sta s_vld,x
-sb_next:
+    inc sz_vn
+    inx
+    jmp sb_loop
+sb_off:
+    lda #0                  ; not shown
+    sta s_vld,x
     inx
     jmp sb_loop
 sb_sort:
@@ -301,7 +302,10 @@ sb_cmp:
     inc sz_oc
     jmp sb_cmp
 sb_cdone:
-    ; aliens that were not in the list (new, or back in range): at the end
+    ; aliens that were not in the list (new, or back in range): at the end - none when the ones kept are all there are
+    lda sz_oc
+    cmp sz_vn
+    beq sb_adone
     ldx #0
 sb_app:
     cpx alien_pool_max
@@ -506,19 +510,21 @@ si_nosw:
     sta $D010
     lda #0
     sta sz_sp
-    sta sz_tk
+    lda sz_front
+    sta sz_ix
+    clc
+    adc sz_fcount
+    sta sz_end
 si_pt:
-    lda sz_tk
-    cmp sz_fcount
+    ldx sz_ix
+    cpx sz_end
     bcs si_ptdone
+    lda sz_sp
     cmp #SPR_N
     bcs si_ptdone
-    clc
-    adc sz_front
-    tax
     SPR_PROGRAM
     inc sz_sp
-    inc sz_tk
+    inc sz_ix
     jmp si_pt
 si_ptdone:
     lda sz_fcount
@@ -532,14 +538,9 @@ si_ptdone:
 si_more:
     lda #0
     sta sz_sp
-    lda #SPR_N
-    sta sz_tk
     lda #1
     sta sz_phase
-    lda sz_front
-    clc
-    adc #SPR_N
-    tax
+    ldx sz_ix               ; (the first SPR_N objects are done: it is the 8th)
     lda so_irq,x
     sta $D012
     jmp si_out
@@ -547,10 +548,7 @@ si_more:
 si_chain:
     TMIRQ 5                 ; green: a sprite of the chain
 si_cl:
-    lda sz_tk
-    clc
-    adc sz_front
-    tax
+    ldx sz_ix
     SPR_PROGRAM
     inc sz_sp
     lda sz_sp
@@ -558,13 +556,10 @@ si_cl:
     bcc :+
     lda #0
     sta sz_sp
-:   inc sz_tk
-    lda sz_tk
-    cmp sz_fcount
+:   inc sz_ix
+    ldx sz_ix
+    cpx sz_end
     bcs si_cdone
-    clc
-    adc sz_front
-    tax
     lda $D012               ; already due (or within 2 lines of it): do it now rather than risk missing the line
     clc
     adc #2

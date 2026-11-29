@@ -146,6 +146,7 @@ percall = collections.Counter()
 passes = []
 gl_lo = lbl["game_loop"]
 gl_hi = lbl["game_loop"] + 0x300
+GL_GO = _all.get("gl_go", lbl["game_loop"])
 
 
 def label_at(a):
@@ -197,6 +198,7 @@ while cpu.cycles < FRAMES * frame_cycles:
     if DUMPAT and cpu.pc in (lbl["game_loop"], lbl.get("hen_loop")) and cpu.cycles // frame_cycles >= DUMPAT[0]:
         f_ = DUMPAT.pop(0)                   # DUMPAT=f1,f2,...: the bitmap area ($4000-$7FFF) to DUMPFILE.<f> at the first game loop pass from each frame
         open("%s.%d" % (os.environ["DUMPFILE"], f_), "wb").write(bytes(cpu.m[0x4000:0x8000]))
+        open("%s.%d.g" % (os.environ["DUMPFILE"], f_), "wb").write(bytes(cpu.m[lbl["score_glyphs"]:lbl["score_glyphs"] + 7]))   # (and the score's glyphs)
     if START_WAVE is not None and not started and cpu.pc == lbl["game_loop"]:
         started = True                       # the game has just started: switch to the wave asked for
         cpu.m[lbl["c64_curwave"]] = int(START_WAVE)
@@ -229,9 +231,7 @@ while cpu.cycles < FRAMES * frame_cycles:
                 if depth[0] == 0:
                     t0 = calls.pop()
                     percall[label_at(t0[0])] += cpu.cycles - t0[1]
-            if pc0 == lbl["game_loop"] + 5 and cpu.pc == lbl["game_loop"] + 3:    # still waiting: ignore
-                pass
-            if pc0 == lbl["game_loop"] + 5 and cpu.pc == lbl["game_loop"] + 7:
+            if cpu.pc == GL_GO:                      # a new pass begins (the wait for the frame is over)
                 passes.append(dict(percall)); percall.clear()
         if started and c0 > prof_from:
             k = bisect.bisect_right(label_addrs, pc0) - 1

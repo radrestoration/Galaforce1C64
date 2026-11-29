@@ -1381,6 +1381,7 @@ cell_col_hi:
 ; Preserves X.
 draw_bullet_x:
     jsr compute_bullet_addr
+draw_bullet_t3:              ; (temp3 already points at the cell)
     ldy #0                   ; (unrolled: the shape is bullet_bitmap)
     lda #$30
     eor (temp3),y
@@ -1505,6 +1506,20 @@ BULLET_MOVE_SLOWDOWN = 1         ; BOMBS1.asm moves a bullet 8 lines every pass;
 bullet_move_count:
  .byte 0
 
+; IF_PROT_ROW target: A = a row, just loaded (Z set for row 0). Branches to target if the row is protected - the same
+; rows STARS.asm's is_row_protected reports (0, 23, 24 and the text rows t_row), without the call.
+.macro IF_PROT_ROW target
+    beq target
+    cmp #23
+    beq target
+    cmp #24
+    beq target
+    cmp t_row
+    beq target
+    cmp t_row+1
+    beq target
+.endmacro
+
 move_bullets:
     inc bullet_move_count
     lda bullet_move_count
@@ -1527,23 +1542,27 @@ mbs_loop:
     ; one invisible frame passing through is a fair trade for never
     ; touching that memory at all. is_row_protected is STARS.asm's same
     ; row-0/23/24 check already used for stars - reused here rather than duplicated.
+    ; (The protected-row test is is_row_protected's, inline: IF_PROT_ROW. The cell address is worked out once; the
+    ; next cell up is 320 bytes before it.)
+    jsr compute_bullet_addr
     lda bullet_row,x
-    sta temp1
-    jsr is_row_protected
-    lda star_row_protected
-    bne mbs_erase_skip
-    jsr draw_bullet_x         ; erase at the current position
+    IF_PROT_ROW mbs_erase_skip
+    jsr draw_bullet_t3        ; erase at the current position
 mbs_erase_skip:
     lda bullet_row,x
     beq mbs_deactivate
     dec bullet_row,x
 
     lda bullet_row,x
-    sta temp1
-    jsr is_row_protected
-    lda star_row_protected
-    bne mbs_next
-    jsr draw_bullet_x         ; redraw at the new position
+    IF_PROT_ROW mbs_next
+    lda temp3
+    sec
+    sbc #<320
+    sta temp3
+    lda temp3+1
+    sbc #>320
+    sta temp3+1
+    jsr draw_bullet_t3        ; redraw at the new position
     jmp mbs_next
 mbs_deactivate:
     lda #0
@@ -1730,10 +1749,7 @@ mabs_move:
     ; straight through the flags/lives icons (own-palette overwrite
     ; objects, same corruption risk as the score bar text).
     lda alien_bullet_row,x
-    sta temp1
-    jsr is_row_protected
-    lda star_row_protected
-    bne mabs_erase_skip
+    IF_PROT_ROW mabs_erase_skip
     jsr draw_alien_bullet_x    ; erase at the current position
 mabs_erase_skip:
     lda alien_bullet_row,x
@@ -1743,10 +1759,7 @@ mabs_erase_skip:
     jsr alien_bullet_home
 
     lda alien_bullet_row,x
-    sta temp1
-    jsr is_row_protected
-    lda star_row_protected
-    bne mabs_next
+    IF_PROT_ROW mabs_next
     jsr draw_alien_bullet_x    ; redraw at the new position
     jmp mabs_next
 mabs_deactivate:
@@ -3503,28 +3516,26 @@ check_bullet_alien_collisions:
 cbac_bullet_loop:
     lda bullet_active,x
     beq cbac_next_bullet
+    lda bullet_col,x         ; (kept in temp1/temp2 for the scan; this bullet's own work after a hit never needs them again)
+    sta temp1
+    lda bullet_row,x
+    sta temp2
     ldy #0
 cbac_alien_loop:
-    lda alien_active,y
-    beq cbac_next_alien
-    lda alien_exploding,y
-    bne cbac_next_alien
-
-    lda bullet_col,x
-    cmp alien_disp_col,y
-    bcc cbac_next_alien
-    sec
+    lda temp1                ; the column test first (it throws out nearly every alien): bullet column - alien column in 0-2
+    sec                      ; (a bullet to the left of the alien wraps round to 253 or more, so one compare does both limits)
     sbc alien_disp_col,y
     cmp #3
     bcs cbac_next_alien
-
-    lda bullet_row,x
-    cmp alien_disp_row,y
-    bcc cbac_next_alien
+    lda temp2                ; and the row: 0-1
     sec
     sbc alien_disp_row,y
     cmp #2
     bcs cbac_next_alien
+    lda alien_active,y       ; only now whether the alien is there and whole
+    beq cbac_next_alien
+    lda alien_exploding,y
+    bne cbac_next_alien
 
     sty cbac_saved_y         ; draw_bullet_x uses Y as its own 0-7 byte-
     jsr draw_bullet_x         ; loop counter and never restores it - left
@@ -3664,6 +3675,12 @@ cas_next:
 ; boot-time title setup and by the transition into the game, since both
 ; need to start from the same blank state.
 clear_screen:
+    lda #$FE                 ; the score field is blank now: redraw_score must draw every block
+    ldx #6
+cs_shown:
+    sta score_shown,x
+    dex
+    bpl cs_shown
     ; Clear the full bitmap (8000 bytes, 32 pages - a little more than
     ; needed, $6000-$7FFF is exactly 8K).
     lda #<$6000
@@ -4641,35 +4658,78 @@ sr_seen:
 ; 5-glyph string (see its header) - before every redraw, not just the
 ; first.
 ; redraw_score: the new score is drawn into score_buf and then copied over the field, so the old digits are never blanked on
-; the screen first (a clear followed by a redraw flickered whenever the beam passed while it was between the two). Stars in the
-; field are evicted up front, as print_bitmap_line would have done.
+; the screen first (a clear followed by a redraw flickered whenever the beam passed while it was between the two). Only the
+; blocks whose digits changed are redrawn (see redraw_score_block): a kill usually changes one, and the whole field cost
+; most of a frame.
 redraw_score:
-    lda #<($6000+SCORE_VALUE_COL*8)
-    sta sce_range_lo
-    lda #>($6000+SCORE_VALUE_COL*8)
-    sta sce_range_hi
-    lda #88
-    sta sce_range_len
-    jsr star_evict_range
-    ldy #0
-    tya
+    ldx #0                   ; X = the block's first glyph: 0, 2, 4, 6 (millions+100k, 10k+1000s, 100s+10s, units)
+rsb_loop:
+    lda score_glyphs,x
+    cmp score_shown,x
+    bne rsb_draw
+    cpx #6
+    beq rsb_next             ; (the units block has one glyph)
+    lda score_glyphs+1,x
+    cmp score_shown+1,x
+    beq rsb_next
+rsb_draw:
+    jsr redraw_score_block
+rsb_next:
+    inx
+    inx
+    cpx #8
+    bcc rsb_loop
+    rts
+
+; redraw_score_block: X = the block's first glyph (0, 2, 4 or 6), kept. At the 6-pixel letter pitch two glyphs fill three
+; cells exactly (the first at offset 0 in cells 0-1, the second at offset 2 in cells 1-2), so each pair of glyphs owns its
+; own three cells and is drawn on its own; the units glyph owns the last two. No star eviction: stars never enter row 0
+; (STARS.asm's is_row_protected).
+redraw_score_block:
+    stx rsb_x
+    lda score_glyphs,x
+    sta rsb_str
+    sta score_shown,x
+    ldy #16                  ; the units: one glyph, two cells
+    cpx #6
+    beq rsb_one
+    lda score_glyphs+1,x
+    sta rsb_str+1
+    sta score_shown+1,x
+    lda #$FF
+    sta rsb_str+2
+    ldy #24                  ; two glyphs, three cells
+    bne rsb_len
+rsb_one:
+    lda #$FF
+    sta rsb_str+1
+rsb_len:
+    sty rsb_n
+    lda #0
 rs_clear:
+    dey
     sta score_buf,y
-    iny
-    cpy #88                  ; the 7-glyph field: 11 cells
     bne rs_clear
 
-    lda #<score_glyphs
+    lda #<rsb_str
     sta temp2
-    lda #>score_glyphs
+    lda #>rsb_str
     sta temp2+1
     lda #<score_buf
     sta temp3
     lda #>score_buf
     sta temp3+1
-    lda #<($4000+SCORE_VALUE_COL)
+    txa                      ; the block's first cell: glyph * 3 / 2 = 0, 3, 6, 9
+    lsr a
+    sta rsb_cell
+    asl a
+    adc rsb_cell             ; (carry clear: the lsr shifted out a 0)
+    sta rsb_cell
+    clc
+    adc #<($4000+SCORE_VALUE_COL)
     sta temp4
     lda #>($4000+SCORE_VALUE_COL)
+    adc #0
     sta temp4+1
     lda #7                   ; yellow, matches the old placeholder's color
     sta colour
@@ -4678,15 +4738,36 @@ rs_clear:
     jsr print_bitmap_line
     lda #0
     sta pbl_noevict
-    ldy #87
+    lda rsb_cell             ; the block's bitmap address: $6000 + (SCORE_VALUE_COL + cell) * 8
+    asl a
+    asl a
+    asl a                    ; (cell <= 9: no carry)
+    adc #<($6000+SCORE_VALUE_COL*8)
+    sta temp3
+    lda #>($6000+SCORE_VALUE_COL*8)
+    adc #0
+    sta temp3+1
+    ldy rsb_n
 rs_copy:
-    lda score_buf,y
-    sta $6000+SCORE_VALUE_COL*8,y
     dey
-    bpl rs_copy
+    lda score_buf,y
+    sta (temp3),y
+    tya
+    bne rs_copy
+    ldx rsb_x
     rts
+rsb_x:
+ .byte 0
+rsb_n:
+ .byte 0
+rsb_cell:
+ .byte 0
+rsb_str:
+ .res 3
+score_shown:                 ; the glyphs now on screen; $FE = unknown (clear_screen), so the next redraw draws every block
+ .res 7, $FE
 score_buf:
- .res 88
+ .res 24
 pbl_noevict:
  .byte 0
 
