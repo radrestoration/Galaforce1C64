@@ -4,7 +4,7 @@ Galaforce 1 C64 port, newest first. `make publish TAG=vX.Y.Z[-rcN]` uses the
 `## vX.Y.Z[-rcN]` section below as the GitHub release notes, so add the section
 (heading plus text) before publishing. Keep unreleased work under `## Unreleased`.
 
-## Unreleased
+## v1.0.0
 
 First C64 release: Galaforce1-C64.zip holds a 1541 disk image (Galaforce1-C64.d64: the
 loading screens, then the game; LOAD"*",8,1 then RUN), the game on its own

@@ -1,7 +1,16 @@
-# Galaforce 1 - C64 port
+# Galaforce 1 - Commodore 64 port
 
-Original BBC Micro game (c) Kevin Edwards 1985-2019, published by Superior Software as *Galaforce*. C64 port by Rad Restoration.
-The BBC source is in `src/` (beebasm syntax, unmodified, reference only). This is a port to the Commodore 64.
+Original BBC Micro game (c) Kevin Edwards 1985-2019, published by Superior Software as *Galaforce*. Commodore 64 port by Rad Restoration.
+
+Galaforce is a vertical scrolling Galaga/Galaxian clone. The original game is something of a tour de force in 6502/BBC Micro programming with software 
+sprites, self modifying code and well executed game play. Bringing it to the C64 with Claude proved very challenging to get right, and relied upon
+numerous tricks such as sprite multiplexing, extending the game area to allow for the reduced vertical space and some other items. There are some 
+concessions on color as well due to display limitations. 
+
+Nevertheless, the result is very compelling and playable. 
+
+See the BBC source version on github at https://github.com/crumbgit/Galaforce
+More on the original game https://www.bbcmicro.co.uk/game.php?id=438
 
 <p align="center">
   <img src="screenshots/title.png" alt="The title screen" width="30%">
@@ -13,6 +22,23 @@ The BBC source is in `src/` (beebasm syntax, unmodified, reference only). This i
   <img src="screenshots/gameplay2.png" alt="Game play: a later zone, under fire" width="30%">
   <img src="screenshots/swarm.png" alt="The swarm" width="30%">
 </p>
+
+## Commodore 64 Controls
+
+| | |
+|---|---|
+| Z / X | left / right |
+| `;` or `=` / `/` | up / down |
+| RETURN | fire (hold for autorepeat) |
+| SPACE or RETURN | start a game from the title; also ends the demo |
+| joystick, port 2 | works at the same time as the keys: left, right, up, down, fire (the original's K switch is gone) |
+| S | sound on or off; the letter in the bottom right corner shows S or Q |
+| P | pause (the P in the bottom right corner, as the original shows it) |
+| RUN/STOP | give up the game (loses every ship), as the original's ESCAPE; back to the title from the demo |
+
+## Download 
+
+See Releases to the right
 
 ## Building
 
@@ -46,19 +72,6 @@ Needs cc65 (`cl65`) and python3.
 | `disc/` | the original disc image the loading screens are made from (`make intro`, `tools/make_intro.py`) |
 | `object/` | BBC font and graphics data (`O.SPFONT_C64` is generated from `O.SPFONT` by `tools/rotate_font.py`) |
 | `bas_extra/LOADER.bas.txt` | the BBC loader (its `ENVELOPE` lines are what the original's sounds were built from; the C64 uses SID patches instead) |
-
-## Controls
-
-| | |
-|---|---|
-| Z / X | left / right |
-| `;` or `=` / `/` | up / down |
-| RETURN | fire (hold for autorepeat) |
-| SPACE or RETURN | start a game from the title; also ends the demo |
-| joystick, port 2 | works at the same time as the keys: left, right, up, down, fire (the original's K switch is gone) |
-| S | sound on or off; the letter in the bottom right corner shows S or Q |
-| P | pause (the P in the bottom right corner, as the original shows it) |
-| RUN/STOP | give up the game (loses every ship), as the original's ESCAPE; back to the title from the demo |
 
 ### Timing build
 
