@@ -7,3 +7,4 @@ map.txt
 *.png
 *.tar
 __pycache__/
+!screenshots/*.png

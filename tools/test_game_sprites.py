@@ -163,7 +163,11 @@ seen = {}
 frame_cycles = CPL * LINES
 irqs = 0
 last_line = -1
+SHOTS = sorted((int(k.split(':')[0]), k.split(':', 1)[1]) for k in os.environ.get('SHOTS', '').split(',') if k)   # SHOTS=frame:file.png,...: screenshots (tools/c64shot.py)
+shot_mem = []
 while cpu.cycles < FRAMES * frame_cycles:
+    if SHOTS and len(shot_mem) < len(SHOTS) and cpu.cycles >= (SHOTS[len(shot_mem)][0] + 1) * frame_cycles:
+        shot_mem.append(bytes(cpu.m[:0x10000]))     # memory at the end of the frame
     if HASH and cpu.pc == lbl["game_loop"] and cpu.cycles // frame_cycles >= hash_next:     # HASH=1: the screen at every 100th frame
         hash_next = cpu.cycles // frame_cycles + 100
         if os.environ.get("DUMP") and not dumped and hashes and hashes[-1][0] >= 0 and cpu.cycles // frame_cycles >= int(os.environ["DUMP"]):
@@ -263,6 +267,12 @@ while cpu.cycles < FRAMES * frame_cycles:
 
 print(f"ran {cpu.cycles // frame_cycles} frames at {CPL} cycles/line, {irqs} IRQs, {len(snaps)} sprite lists built, "
       f"{len(events)} VIC writes; pc=${cpu.pc:04X}")
+if SHOTS:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import c64shot
+    for (f_, path_), mem_ in zip(SHOTS, shot_mem):
+        c64shot.render(mem_, events, f_ * LINES, LINES, CPL, path_)
+        print("screenshot: frame %d -> %s" % (f_, path_))
 if os.environ.get("PEEKN"):                     # PEEKN=label:n,...: n bytes from each exported label at the end
     for _it in os.environ["PEEKN"].split(","):
         _l, _n = _it.split(":")

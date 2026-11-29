@@ -3,6 +3,17 @@
 Original BBC Micro game (c) Kevin Edwards 1985-2019, published by Superior Software as *Galaforce*. C64 port by Rad Restoration.
 The BBC source is in `src/` (beebasm syntax, unmodified, reference only). This is a port to the Commodore 64.
 
+<p align="center">
+  <img src="screenshots/title.png" alt="The title screen" width="30%">
+  <img src="screenshots/highscores.png" alt="The high-score table" width="30%">
+  <img src="screenshots/zone.png" alt="Entering a zone" width="30%">
+</p>
+<p align="center">
+  <img src="screenshots/gameplay1.png" alt="Game play: zone 1" width="30%">
+  <img src="screenshots/gameplay2.png" alt="Game play: a later zone, under fire" width="30%">
+  <img src="screenshots/swarm.png" alt="The swarm" width="30%">
+</p>
+
 ## Building
 
     cp tools.cfg.tmpl tools.cfg    # set CC65_HOME if cc65 is not on PATH
@@ -84,7 +95,9 @@ at a time by `spr_ship_show`. Sprite shapes and the shared colours are generated
 a crowded row are moved down a few lines or dropped. Bullets, stars, the ship's explosion and the HUD are bitmap.
 `make test-game` plays the demo headless and checks the sprites against the alien pool (`PACE=1` and `PROF=1`, with
 `SYMS=`, measure how many frames each game loop pass takes and where the time goes); `spritetest/` is the stand-alone
-multiplexer test (`make run-sprtest`).
+multiplexer test (`make run-sprtest`). The pictures in `screenshots/` come from the same headless run, not from an
+emulator: `LINES=312 SHOTS=frame:file.png,... python3 tools/test_game_sprites.py <frames> 63` renders those frames as
+VICE's PAL view (`tools/c64shot.py`: the bitmap and the multiplexed sprites line by line from the logged VIC writes).
 Memory: code and data end below $4000; sprite shapes, tables and the star arrays are in the free part of VIC bank 1.
 
 Everything is drawn into the VIC-II multicolour bitmap (VIC bank 1: screen matrix `$4000`, bitmap `$6000`),
