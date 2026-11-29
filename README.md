@@ -1,6 +1,6 @@
-# Galaforce 1 - C64 port (work in progress)
+# Galaforce 1 - C64 port
 
-Original BBC Micro game (c) Kevin Edwards 1985-2019, published by Superior Software as *Galaforce*.
+Original BBC Micro game (c) Kevin Edwards 1985-2019, published by Superior Software as *Galaforce*. C64 port by Rad Restoration.
 The BBC source is in `src/` (beebasm syntax, unmodified, reference only). This is a port to the Commodore 64.
 
 ## Building
@@ -11,6 +11,8 @@ The BBC source is in `src/` (beebasm syntax, unmodified, reference only). This i
     make d64                       # build/galaforce1.d64: the loading screens, then the game (LOAD"*",8,1)
     make zip                       # build/Galaforce1-C64.zip: the release (disk image, game PRG, README)
     make timing-build              # build/GalaForce1-c64-TIMING.PRG: the border shows what the CPU is doing (see below)
+    make release                   # the zip named with the version (git describe) + SHA256SUMS -> build/release/ (committed tree only)
+    make publish TAG=vX.Y.Z        # tag, push the tag, GitHub release (gh); the notes are that tag's section of CHANGELOG.md; DRY=1 to preview
     make clean
 
 Needs cc65 (`cl65`) and python3.
@@ -96,7 +98,8 @@ scoring, lives, high scores), not a line-by-line translation; comments in `INIT.
 
 ## Screens and messages
 
-As in the original: the main screen for 256 frames, the high scores for 256, then the demo, on a random wave from 0 to 7; after a
+The main screen is the original's, with "C64 PORT BY RAD RESTORATION" added on two lines under the BY KEVIN EDWARDS credit (one
+line is wider than the screen in the game's font). As in the original: the main screen for 256 frames, the high scores for 256, then the demo, on a random wave from 0 to 7; after a
 demo's game over it starts again from the main screen, and the demo's music goes on through those screens without a restart. "ENTERING ZONE nn" appears at the start
 of every life and wave for about 4 seconds (the original's 256 passes, counted on the BBC code), while the ship, its shots and the
 stars carry on and the aliens wait. SATURN, BATTERY and TURBO appear under it on arriving at wave 16, 32 and 48, flashing red and cyan
@@ -132,7 +135,7 @@ losing a ship (the original replays the group in progress, not the whole wave), 
 
 - Bullets, stars, the ship's explosion and the HUD are bitmap, not sprites; collisions test whole character cells,
   not the original's pixel boxes.
-- With 8 or more aliens on screen the sprite list is rebuilt every other frame (the ship, its shots and the game itself still run
+- With 6 or more aliens on screen the sprite list is rebuilt every other frame (the ship, its shots and the game itself still run
   every frame), so the aliens' sprites move in steady half-rate steps. A game loop pass that runs over a frame starts the next at
   once instead of waiting for the next frame, so the game slows down in proportion to the overrun (as the BBC's does) rather than
   dropping to half speed. A row of 8 aliens needs more sprites than there are, so one in a row is moved down some lines; the

@@ -204,11 +204,11 @@ spr_ship_hide:
     sta sz_ship_on
     rts
 
-; spr_build_frame: what the game loop calls once a frame. With many aliens on screen (SPR_HEAVY or more, as the last list had) a
+; spr_build_frame: what the game loop calls once a frame. With many aliens on screen (SPR_HEAVY (6) or more, as the last list had) a
 ; list costs a good part of a frame, and a game loop pass that runs even a little over waits for the next frame, so passes came out one,
 ; two and three frames long at random and the aliens skipped ahead. Then the list is built on every other call: the sprites
 ; move at a steady half rate, the ship, its shots and the rest of the game still run every frame.
-SPR_HEAVY = 8
+SPR_HEAVY = 6
 spr_build_frame:
     lda sz_ncount
     cmp #SPR_HEAVY
@@ -430,6 +430,31 @@ sb_filled:
     sta sz_back_ready
     rts
 
+; SPR_PROGRAM: X = index of the object, sz_sp = the sprite. A macro (used in two places), to save the call and return.
+.macro SPR_PROGRAM
+.local lo, st
+    lda sz_sp
+    asl
+    tay
+    lda so_ysp,x
+    sta $D001,y
+    lda so_x,x
+    sta $D000,y
+    ldy sz_sp
+    lda so_xhi,x
+    beq lo
+    lda $D010
+    ora spr_bitm,y
+    bne st
+lo: lda $D010
+    and spr_bitn,y
+st: sta $D010
+    lda so_ptr,x
+    sta SPR_PTRS,y
+    lda so_col,x
+    sta $D027,y
+.endmacro
+
 ; ---- raster interrupt (entered through the KERNAL's IRQ routine, which has pushed A, X and Y) ------------
 spr_irq:
     cld
@@ -491,7 +516,7 @@ si_pt:
     clc
     adc sz_front
     tax
-    jsr spr_program
+    SPR_PROGRAM
     inc sz_sp
     inc sz_tk
     jmp si_pt
@@ -526,7 +551,7 @@ si_cl:
     clc
     adc sz_front
     tax
-    jsr spr_program
+    SPR_PROGRAM
     inc sz_sp
     lda sz_sp
     cmp #SPR_N
@@ -562,26 +587,3 @@ si_out:
     pla
     rti
 
-; X = index of the object, sz_sp = the sprite
-spr_program:
-    lda sz_sp
-    asl
-    tay
-    lda so_ysp,x
-    sta $D001,y
-    lda so_x,x
-    sta $D000,y
-    ldy sz_sp
-    lda so_xhi,x
-    beq :+
-    lda $D010
-    ora spr_bitm,y
-    bne :++
-:   lda $D010
-    and spr_bitn,y
-:   sta $D010
-    lda so_ptr,x
-    sta SPR_PTRS,y
-    lda so_col,x
-    sta $D027,y
-    rts

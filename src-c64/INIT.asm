@@ -497,6 +497,54 @@ t_mlo:   .byte 0,0                   ; screen-matrix address of the first cell
 t_mhi:   .byte 0,0
 t_n:     .byte 0,0                   ; cells it may touch
 
+; bullets_off_row: A = a row a text is about to go over. Any ship or alien bullet drawn in it is erased first: once the
+; row is protected nothing is drawn or erased there, so a bullet left in it stayed on screen under the text until the
+; text went (seen at the end of a wave, under ENTERING ZONE). The bullets carry on; they are drawn again past the row.
+; Preserves X, Y and temp3.
+bullets_off_row:
+    sta temp1
+    stx bor_x
+    sty bor_y
+    jsr is_row_protected         ; already protected: nothing of theirs is drawn there
+    lda star_row_protected
+    bne bor_done
+    lda temp3
+    pha
+    lda temp3+1
+    pha
+    ldx #BULLET_COUNT-1
+bor_b:
+    lda bullet_active,x
+    beq bor_bn
+    lda bullet_row,x
+    cmp temp1
+    bne bor_bn
+    jsr draw_bullet_x            ; (XOR: takes it off)
+bor_bn:
+    dex
+    bpl bor_b
+    ldx #ALIEN_BULLET_COUNT-1
+bor_a:
+    lda alien_bullet_active,x
+    beq bor_an
+    lda alien_bullet_row,x
+    cmp temp1
+    bne bor_an
+    jsr draw_alien_bullet_x
+bor_an:
+    dex
+    bpl bor_a
+    pla
+    sta temp3+1
+    pla
+    sta temp3
+bor_done:
+    ldx bor_x
+    ldy bor_y
+    rts
+bor_x: .byte 0
+bor_y: .byte 0
+
 ; txt_show: X = slot, A = cells it may touch, Y = 0 or 1 (1: the first letter starts 2 pixels into its cell),
 ; temp2 = the string, temp3 = bitmap address and temp4 = matrix address of the first cell, colour = its colour.
 ; The caller then puts the row in t_row,x.
@@ -650,6 +698,10 @@ szm_got:
     ldx #0
     ldy #1                       ; byte 17 = pixel 34 = 2 pixels into cell 8
     lda #MSG_CELLS
+    pha
+    lda #MSG_ROW
+    jsr bullets_off_row
+    pla
     jsr txt_show
     lda #MSG_ROW
     sta t_row
@@ -708,6 +760,10 @@ show_completion:
     pha
     ldx #1
     ldy #0
+    pla
+    pha
+    lda #COMP_ROW
+    jsr bullets_off_row
     pla
     jsr txt_show
     lda #COMP_ROW
@@ -804,6 +860,10 @@ show_game_over:
     ldx #0
     ldy #1
     lda #14
+    pha
+    lda #GO_ROW
+    jsr bullets_off_row
+    pla
     jsr txt_show
     lda #GO_ROW
     sta t_row
@@ -831,6 +891,10 @@ show_name_prompt:
     ldx #0
     ldy #0
     lda #23
+    pha
+    lda #NAME_ROW
+    jsr bullets_off_row
+    pla
     jsr txt_show
     lda #NAME_ROW
     sta t_row
@@ -4576,11 +4640,21 @@ sr_seen:
 ; matching print_bitmap_line's own 1.5-cells-per-glyph pitch for a
 ; 5-glyph string (see its header) - before every redraw, not just the
 ; first.
+; redraw_score: the new score is drawn into score_buf and then copied over the field, so the old digits are never blanked on
+; the screen first (a clear followed by a redraw flickered whenever the beam passed while it was between the two). Stars in the
+; field are evicted up front, as print_bitmap_line would have done.
 redraw_score:
+    lda #<($6000+SCORE_VALUE_COL*8)
+    sta sce_range_lo
+    lda #>($6000+SCORE_VALUE_COL*8)
+    sta sce_range_hi
+    lda #88
+    sta sce_range_len
+    jsr star_evict_range
     ldy #0
+    tya
 rs_clear:
-    lda #0
-    sta $6000+SCORE_VALUE_COL*8,y
+    sta score_buf,y
     iny
     cpy #88                  ; the 7-glyph field: 11 cells
     bne rs_clear
@@ -4589,9 +4663,9 @@ rs_clear:
     sta temp2
     lda #>score_glyphs
     sta temp2+1
-    lda #<($6000+SCORE_VALUE_COL*8)
+    lda #<score_buf
     sta temp3
-    lda #>($6000+SCORE_VALUE_COL*8)
+    lda #>score_buf
     sta temp3+1
     lda #<($4000+SCORE_VALUE_COL)
     sta temp4
@@ -4599,7 +4673,22 @@ rs_clear:
     sta temp4+1
     lda #7                   ; yellow, matches the old placeholder's color
     sta colour
-    jmp print_bitmap_line
+    lda #1
+    sta pbl_noevict
+    jsr print_bitmap_line
+    lda #0
+    sta pbl_noevict
+    ldy #87
+rs_copy:
+    lda score_buf,y
+    sta $6000+SCORE_VALUE_COL*8,y
+    dey
+    bpl rs_copy
+    rts
+score_buf:
+ .res 88
+pbl_noevict:
+ .byte 0
 
 draw_score_bar:
     ldx #5                       ; HI shows the top of the high-score table (poke_hi_scr: leading zeros not drawn)
@@ -4678,7 +4767,7 @@ dbt_loop:
     clc
     adc #7
     tax
-    cpx #(4*7)
+    cpx #(6*7)
     bne dbt_loop
     rts
 
@@ -5295,6 +5384,10 @@ score_bar_table:
 body_text_table:
     .word str_bykevin,  $6000+(6*40+8)*8,   $4000+6*40+8
     .byte 3                                              ; cyan
+    .word str_c64port,  $6000+(8*40+12)*8,  $4000+8*40+12  ; this port's credit (too wide for one line in this font)
+    .byte 3
+    .word str_radrest,  $6000+(9*40+9)*8,   $4000+9*40+9
+    .byte 3
     .word str_press,    $6000+(16*40+6)*8,  $4000+16*40+6
     .byte 5                                              ; green
     .word str_toplay,   $6000+(18*40+15)*8, $4000+18*40+15
@@ -5412,9 +5505,12 @@ pbl_not_done:
     sta sce_range_lo
     lda temp3+1
     sta sce_range_hi
+    lda pbl_noevict      ; (redraw_score has evicted its whole field already and draws off screen)
+    bne pbl_no_evict
     lda #16
     sta sce_range_len
     jsr star_evict_range
+pbl_no_evict:
 
     lda temp1
     bne pbl_offset2
@@ -5712,6 +5808,10 @@ str_hiscore:
     .byte 38,38,3,0,0,0,0,$FF                             ; the top high score, set by draw_score_bar (30000 at power-on)
 str_bykevin:
     .byte 11,34,38,20,14,31,18,23,38,14,13,32,10,27,13,28,$FF   ; BY KEVIN EDWARDS (CHARP.asm myname)
+str_c64port:
+    .byte 12,6,4,38,25,24,27,29,38,11,34,$FF          ; C64 PORT BY
+str_radrest:
+    .byte 27,10,13,38,27,14,28,29,24,27,10,29,18,24,23,$FF ; RAD RESTORATION
 str_press:
     .byte 25,27,14,28,28,38,28,25,10,12,14,38,24,27,38,15,18,27,14,$FF ; PRESS SPACE OR FIRE (CHARP.asm pressspace)
 str_toplay:
