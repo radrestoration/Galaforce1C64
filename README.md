@@ -38,7 +38,7 @@ More on the original game https://www.bbcmicro.co.uk/game.php?id=438
 
 ## Download 
 
-See Releases to the right
+See https://github.com/radrestoration/Galaforce1C64/releases
 
 ## Building
 
