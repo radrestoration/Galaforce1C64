@@ -139,38 +139,16 @@ test-intro: $(INTRO)
 run-intro: d64
 	$(X64SC) $(if $(MODEL),-model $(MODEL)) -VICIIfilter 0 -autostartprgmode 1 -virtualdev8 +drive8truedrive +autostart-handle-tde -8 $(B)/galaforce1.d64 $(INTRO)
 
-# make release                  the release zip, named with the version, plus VERSION.txt inside it and SHA256SUMS
-#                               -> build/release/ (committed tree only)
-# make publish TAG=v1.0.0       tag it, push the tag, and a GitHub release with that zip (gh, logged in); a "-" in
-#                               the tag makes it a pre-release. The release notes are that tag's "## vX.Y.Z" section
-#                               of CHANGELOG.md. DRY=1 prints what it would do.
-# The version is `git describe`: the tag itself on a tagged commit, else tag-N-gHASH.
-RELEASE_ZIPS := $(ZIP)
-
-VERSION := $(shell git describe --tags --always 2>/dev/null)
-
-# The release notes are the "## <TAG>" section of CHANGELOG.md (to the next "## "); publish
-# refuses a tag with no section. CHANGELOG.md is kept by hand, newest version first.
-NOTES = awk -v t='$(TAG)' '$$0 ~ "^\#\# \\[?" t "\\]?( |$$)" {p=1; next} /^\#\# /{p=0} p' CHANGELOG.md
-
-release: ## versioned zip + SHA256SUMS -> build/release/ (refuses uncommitted changes)
-	@git diff --quiet HEAD -- || { echo "release: uncommitted changes - commit first"; exit 1; }
-	$(MAKE) zip
-	@rm -rf $(B)/release && mkdir -p $(B)/release
-	@printf '%s\n' "Galaforce1-C64 $(VERSION)" "commit $$(git rev-parse HEAD)" "built $$(date -u +%Y-%m-%dT%H:%MZ)" > $(B)/release/VERSION.txt
-	@for z in $(RELEASE_ZIPS); do n=$$(basename $$z .zip); cp $$z $(B)/release/$$n-$(VERSION).zip; \
-	  zip -j -X -q $(B)/release/$$n-$(VERSION).zip $(B)/release/VERSION.txt; done
-	cd $(B)/release && sha256sum *.zip > SHA256SUMS
-	@ls -l $(B)/release
-
-publish: ## tag TAG=vX.Y.Z[-rcN], push it, and attach build/release/ to a GitHub release (gh)
-	@test -n "$(TAG)" || { echo "publish: TAG=vX.Y.Z[-rcN] needed"; exit 1; }
-	@git diff --quiet HEAD -- || { echo "publish: uncommitted changes - commit first"; exit 1; }
-	@git rev-parse -q --verify "refs/tags/$(TAG)" >/dev/null && { echo "publish: tag $(TAG) exists"; exit 1; } || true
-	@$(NOTES) | grep -q '[^[:space:]]' || { echo "publish: CHANGELOG.md has no '## $(TAG)' section with text in it"; exit 1; }
-	$(if $(DRY),@echo "would: git tag $(TAG); make release; git push origin $(TAG); gh release create $(TAG) $(B)/release/*.zip $(B)/release/SHA256SUMS --title $(TAG) --notes-file <the '## $(TAG)' section of CHANGELOG.md> $(if $(findstring -,$(TAG)),--prerelease)"; echo "---- release notes ----"; $(NOTES),\
-	  git tag $(TAG) && $(MAKE) release && $(NOTES) > $(B)/release/NOTES.md && git push origin $(TAG) && \
-	  gh release create $(TAG) $(B)/release/*.zip $(B)/release/SHA256SUMS --title $(TAG) --notes-file $(B)/release/NOTES.md $(if $(findstring -,$(TAG)),--prerelease))
+# --- Releases: the shared rules in rad-tools/release.mk (make release, make publish TAG=vX.Y.Z; see its header) ---
+RELEASE_NAME    := Galaforce1-C64
+RELEASE_ZIPS    := $(ZIP)
+RELEASE_DIR     := $(B)/release
+RAD_TOOLS ?= ../../tools/rad-tools
+-include $(RAD_TOOLS)/release.mk
+ifeq ($(wildcard $(RAD_TOOLS)/release.mk),)
+release publish:
+	@echo "$@: needs the rad-tools folder next to the ports' folder (or RAD_TOOLS=/path/to/rad-tools)" >&2; exit 1
+endif
 
 clean:
 	rm -rf $(B) Master-c64.mak.o intro/intro.o spritetest/sprtest.o
