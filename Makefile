@@ -25,7 +25,7 @@ help:
 	@echo "make        build/GalaForce1-c64.PRG (plus .list and map.txt beside it)"
 	@echo "make run    build, then run it in VICE (x64sc); make run MODEL=ntsc for NTSC"
 	@echo "make test-game  play the demo headless and check the alien sprites against the game (tools/test_game_sprites.py)"
-	@echo "make sprdata    regenerate src-c64/gen (sprite shapes and tables) from the decoded graphics and the BBC traces"
+	@echo "make sprdata    regenerate src-c64/gen (sprite shapes and tables) from the decoded graphics"
 	@echo "make musicdata  regenerate src-c64/gen/music.inc (tunes, instruments, effects) from the BBC source in build/bbc/src"
 	@echo "make test-music check every tune against the original note data, headless (tools/test_music.py; PAL=1 for PAL)"
 	@echo "make trace         run the original BBC game headless and record alien positions per wave (build/trace)"
@@ -86,9 +86,10 @@ $(SPRT)/shapes.bin $(SPRT)/tables.inc $(SPRT)/replay.bin: tools/make_sprtest.py 
 $(SPRT)/sprtest.prg: spritetest/sprtest.s spritetest/sprtest.cfg $(SPRT)/shapes.bin $(SPRT)/tables.inc $(SPRT)/replay.bin
 	$(CL65) -t c64 --asm-include-dir . --bin-include-dir . -C spritetest/sprtest.cfg -m $(SPRT)/map.txt -Ln $(SPRT)/sprtest.lbl -o $@ spritetest/sprtest.s
 sprtest: $(SPRT)/sprtest.prg
-# the game's own copy of the sprite data (checked in, so a normal build does not need the BBC traces)
-sprdata: $(SPRT)/shapes.bin $(SPRT)/tables.inc
-	cp $(SPRT)/shapes.bin $(SPRT)/tables.inc src-c64/gen/
+# the game's own copy of the sprite data (checked in; the BBC traces are not needed to regenerate it)
+sprdata:
+	$(PYTHON) tools/make_sprtest.py $(B)/sprdata
+	cp $(B)/sprdata/shapes.bin $(B)/sprdata/tables.inc src-c64/gen/
 musicdata:
 	$(PYTHON) tools/make_music.py
 test-music: $(PRG)

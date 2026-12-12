@@ -166,6 +166,11 @@ losing a ship (the original replays the group in progress, not the whole wave), 
   once instead of waiting for the next frame, so the game slows down in proportion to the overrun (as the BBC's does) rather than
   dropping to half speed. A row of 8 aliens needs more sprites than there are, so one in a row is moved down some lines; the
   32-alien swarm waves are the heaviest case.
+- **Two aliens that the released game did not have.** The original shows one shape for its alien types 10, 11 and 12. This
+  port gives 10 (zones 6, 10 and 12) and 11 (zone 13) their own, Kevin Edwards' drawings from an alternative graphics file
+  in <https://github.com/crumbgit/Galaforce> (`src/GRAPHIC Alternative.6502`), reduced to a C64 sprite's colours. Only the
+  looks differ: paths, hit points and scores are the original's. (That file also has a different alien 6; the port keeps the
+  released one.)
 - The "HIGH SCORES" heading is the port's own; the original shows only the rows.
 - In the demo the ship stays on the bottom row (a port choice). The demo ends at its own game over, or on
   SPACE/RETURN, which starts a real game.

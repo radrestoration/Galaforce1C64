@@ -50,7 +50,12 @@ ALIEN_COLORRAM_7 = $06  ; blue (11) - unused (only 2 real colors in this one)
 ALIEN_MATRIX_8   = $26  ; hi=2 red (01), lo=6 blue (10)
 ALIEN_COLORRAM_8 = $05  ; green (11)
 ALIEN_MATRIX_9   = $24  ; hi=2 red (01), lo=4 magenta (10) - shared by
-ALIEN_COLORRAM_9 = $04  ; magenta (11) - types 9/10/11 (identical source)
+ALIEN_COLORRAM_9 = $04  ; magenta (11) - type 11 (in the released game types 9/10/11 all showed this one)
+; Types 9 and 10 (BBC alien10 and alien11): restored shapes, see alien_bitmap_t9/t10 below
+ALIEN_MATRIX_T9    = $36  ; hi=3 cyan (01), lo=6 blue (10)
+ALIEN_COLORRAM_T9  = $07  ; yellow (11): the original's yellow and red; its white eyes are cyan here
+ALIEN_MATRIX_T10   = $36  ; hi=3 cyan (01), lo=6 blue (10)
+ALIEN_COLORRAM_T10 = $07  ; yellow (11): the original's red and magenta
 ; Real type 1 (gra=14) - named _1B, not _1, because ALIEN_MATRIX_1/
 ; alien_bitmap_1 already belong to real type 3 (gra=18) - see the
 ; alien_bitmap_lo/hi header below for how that mislabeling happened.
@@ -121,9 +126,8 @@ alien_bitmap_8:
  .byte $aa,$56,$fd,$56,$aa,$a9,$64,$10
  .byte $a4,$a4,$a4,$90,$40,$14,$64,$54
 
-; alien_bitmap_9: real type 9 (gra=30); types 10/11 (gra=32/34) point at
-; the exact same graph-table entry ($2F40, confirmed via direct pointer
-; comparison), so they share this same data - see alien_bitmap_lo/hi.
+; alien_bitmap_9: the released game's one shape for types 9, 10 and 11 (gra=30/32/34 all point at graph-table
+; entry $2F40). The port now uses it for type 11 only.
 alien_bitmap_9:
  .byte $05,$18,$60,$68,$22,$09,$25,$09
  .byte $00,$00,$41,$aa,$55,$55,$55,$55
@@ -131,6 +135,25 @@ alien_bitmap_9:
  .byte $09,$25,$09,$22,$68,$60,$18,$05
  .byte $55,$55,$55,$55,$aa,$41,$00,$00
  .byte $60,$58,$60,$88,$1a,$06,$18,$60
+
+; alien_bitmap_t9, alien_bitmap_t10: NOT in the released game, which had dropped them (its table points all three types
+; at one shape). Converted from alien10 and alien11 in "src/GRAPHIC Alternative.6502" of
+; https://github.com/crumbgit/Galaforce (Kevin Edwards' graphics), whose other shapes bar alien6 match O.GRAPHIC.
+alien_bitmap_t9:
+ .byte $05,$1a,$69,$69,$1a,$05,$1a,$6f
+ .byte $55,$aa,$69,$be,$ff,$be,$ff,$ff
+ .byte $50,$a4,$69,$69,$a4,$50,$a4,$f9
+ .byte $1a,$05,$1a,$6f,$6f,$1a,$05,$00
+ .byte $ff,$be,$ff,$eb,$aa,$aa,$aa,$55
+ .byte $a4,$50,$a4,$f9,$f9,$a4,$50,$00
+
+alien_bitmap_t10:
+ .byte $05,$1a,$6a,$6f,$6e,$1a,$06,$01
+ .byte $00,$41,$96,$aa,$aa,$eb,$aa,$aa
+ .byte $50,$a4,$a9,$f9,$b9,$a4,$90,$40
+ .byte $01,$06,$1a,$6e,$6f,$6a,$1a,$05
+ .byte $aa,$aa,$eb,$aa,$aa,$96,$41,$00
+ .byte $40,$90,$a4,$b9,$f9,$a9,$a4,$50
 
 ; alien_bitmap_1b: real type 1 (gra=14) - the one gap left after the
 ; earlier 9-type decode pass, closed the same way (calibrated by

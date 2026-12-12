@@ -9,6 +9,8 @@ usage: make_sprtest.py <outdir>
                they stay in the bitmap)
   report.txt   what the shared-colour choice costs
 
+Without the BBC traces (build/trace, make trace) only shapes.bin and tables.inc are written: all the game needs.
+
 A multicolour sprite has two colours shared by all sprites (pixel values 01 and 11) and one of its own
 (10); the bitmap has three per cell. Every shape's three colours are therefore assigned to those slots to
 lose as few pixels as possible against the one global pair (chosen over all pairs, weighted by how often
@@ -27,7 +29,7 @@ out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
 src = (open(os.path.join(ROOT, "src-c64", "INIT.asm")).read() + "\n" + open(os.path.join(ROOT, "sprites", "shape_source.asm")).read()).split("\n")
 
-NAMES = ["0", "1b", "2", "1", "4", "5", "6", "7", "8", "9", "9", "9"]     # alien_bitmap_lo/hi order
+NAMES = ["0", "1b", "2", "1", "4", "5", "6", "7", "8", "t9", "t10", "9"]     # alien_bitmap_lo/hi order
 consts = {m.group(1): int(m.group(2), 16) for l in src if (m := re.match(r"(\w+)\s*=\s*\$([0-9a-fA-F]+)", l))}
 
 
@@ -72,7 +74,8 @@ def pixels(cell):
 # ---- how often each shape appears in the recorded waves (weights for the colour choice) ----------------
 trace = os.path.join(ROOT, "build", "trace")
 SWARM = (3, 7, 11)
-waves = {w: json.load(open(os.path.join(trace, f"w{w}.json")))["samples"] for w in range(16) if w not in SWARM}
+HAVE_TRACE = os.path.exists(os.path.join(trace, "w15.json"))
+waves = {w: json.load(open(os.path.join(trace, f"w{w}.json")))["samples"] for w in range(16) if w not in SWARM} if HAVE_TRACE else {}
 
 
 def shape_of_gra(g):
@@ -116,13 +119,16 @@ def cost(sh, A, B):
     return best
 
 
-best = None
-for A in range(16):
-    for B in range(16):
-        tot = sum(freq[s] * cost(s, A, B)[0] for s in range(len(shapes)))
-        if best is None or tot < best[0]:
-            best = (tot, A, B)
-_, SA, SB = best
+# The shared pair is the one the game's data already has, so that adding or changing a shape cannot recolour all the
+# others. (It was chosen as the pair losing the fewest pixels over the recorded waves; delete the two SPR_SHARED lines'
+# values from gen/tables.inc, or the file, to choose again - that needs the traces.)
+_tables = os.path.join(ROOT, "src-c64", "gen", "tables.inc")
+_pair = re.findall(r"SPR_SHARED_[AB] = (\d+)", open(_tables).read()) if os.path.exists(_tables) else []
+if len(_pair) == 2:
+    SA, SB = int(_pair[0]), int(_pair[1])
+else:
+    assert HAVE_TRACE, "choosing the shared colours needs build/trace (make trace)"
+    _, SA, SB = min((sum(freq[s] * cost(s, A, B)[0] for s in range(len(shapes))), A, B) for A in range(16) for B in range(16))
 NAMEC = "black white red cyan purple green blue yellow orange brown lred dgrey grey lgreen lblue lgrey".split()
 rep = [f"shared colours: sprite pixel 01 = {SA} ({NAMEC[SA]}), 11 = {SB} ({NAMEC[SB]})", "shape  freq  pixels lost / drawn   own colour"]
 
@@ -177,6 +183,11 @@ with open(os.path.join(out, "tables.inc"), "w") as f:
     f.write(bytes_lines("spr_ymap", ymap))
     f.write(bytes_lines("spr_gra2shape", g2s))
     f.write(bytes_lines("spr_own_col", own))
+
+if not HAVE_TRACE:               # the game's data (shapes.bin, tables.inc) is done; the rest is for the multiplexer test
+    print("\n".join(rep))
+    print("no build/trace: wrote shapes.bin and tables.inc only")
+    sys.exit(0)
 
 # ---- per-wave palettes ------------------------------------------------------------------------------------
 # The two shared colours need not be the same all game: each wave gets the pair that costs its own aliens (as

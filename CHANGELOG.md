@@ -4,6 +4,11 @@ Galaforce 1 C64 port, newest first. `make publish TAG=vX.Y.Z[-rcN]` uses the
 `## vX.Y.Z[-rcN]` section below as the GitHub release notes, so add the section
 (heading plus text) before publishing. Keep unreleased work under `## Unreleased`.
 
+## Unreleased
+
+- Restored two alien designs that did not make it into the original release: zones 6, 10 and 12, and zone 13, now have
+  their own enemies instead of repeating another's shape. Paths, hit points and scores are unchanged.
+
 ## v1.0.0
 
 First C64 release: Galaforce1-C64.zip holds a 1541 disk image (Galaforce1-C64.d64: the
