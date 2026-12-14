@@ -4,6 +4,8 @@
 # src-c64/  the C64 port, assembled via Master-c64.mak.asm
 -include tools.cfg
 tilde = $(patsubst ~%,$(HOME)%,$(1))
+RAD_TOOLS ?= $(firstword $(wildcard ../tools/rad-tools ../../tools/rad-tools ../../../tools/rad-tools ../rad-tools))
+override RAD_TOOLS := $(call tilde,$(RAD_TOOLS))
 ifneq ($(strip $(CC65_HOME)),)
 CC65_HOME := $(call tilde,$(CC65_HOME))
 export CC65_HOME
@@ -37,8 +39,7 @@ help:
 	@echo "make timing-build  build/GalaForce1-c64-TIMING.PRG: the border shows what the CPU is doing (black waiting, red sprite list, blue rest of the pass, yellow/green interrupts); run-timing runs it"
 	@echo "make test-build  build/GalaForce1-c64-TEST.PRG with cheat keys: 1 next wave, 2 extra ship, 3 invulnerable, 4 +10000 (run-test runs it)"
 	@echo "make zip    build/Galaforce1-C64.zip: the release (galaforce1.d64, the game PRG without loading screens, README.md)"
-	@echo "make release  the zip named with the version (git describe) + SHA256SUMS -> build/release/ (committed tree only)"
-	@echo "make publish TAG=vX.Y.Z  tag, push the tag, GitHub release (gh); the notes are that tag's section of CHANGELOG.md; DRY=1 to preview"
+	@printf '%b\n' "$(RELEASE_HELP)"
 	@echo "make clean  remove build/ and the objects cl65 leaves beside the sources"
 
 $(PRG): $(SRCS) galaforce1-c64.cfg | $(B)
@@ -143,11 +144,10 @@ run-intro: d64
 RELEASE_NAME    := Galaforce1-C64
 RELEASE_ZIPS    := $(ZIP)
 RELEASE_DIR     := $(B)/release
-RAD_TOOLS ?= ../../tools/rad-tools
--include $(RAD_TOOLS)/release.mk
-ifeq ($(wildcard $(RAD_TOOLS)/release.mk),)
-release publish:
-	@echo "$@: needs the rad-tools folder next to the ports' folder (or RAD_TOOLS=/path/to/rad-tools)" >&2; exit 1
+-include $(RAD_TOOLS)/mk/port.mk
+ifndef RAD_PORT_MK
+release publish check-release:
+	@echo "$@: needs rad-tools (RAD_TOOLS=/path/to/rad-tools in tools.cfg, or a tools/rad-tools folder beside the ports)" >&2; exit 1
 endif
 
 clean:

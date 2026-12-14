@@ -15,6 +15,8 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import soundmap                                   # (stand-in for rad-tools common/soundmap.py)
 ROOT = os.path.join(HERE, "..")
 src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "bbc", "src")
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "src-c64", "gen", "music.inc")
@@ -110,11 +112,11 @@ TUNE_INST = [
     (PLUCK, BASS, LEAD),            # demo d
 ]
 
-NTSC, PAL = 1022727.0, 985248.0
+NTSC, PAL = float(soundmap.CLOCK_NTSC), float(soundmap.CLOCK_PAL)         # (rad-tools common/soundmap.py)
 
 
 def hz(n):
-    return 261.626 * 2 ** ((4 * n - 53) / 48.0)
+    return soundmap.bbc_pitch_hz(4 * n)
 
 
 def sidf(h, clock):
