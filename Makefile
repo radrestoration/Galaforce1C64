@@ -115,7 +115,7 @@ $(INTRO): intro/intro.asm intro/intro.cfg $(B)/intro_data.inc
 
 d64: $(PRG) $(INTRO)
 	rm -f $(B)/galaforce1.d64
-	c1541 -format "galaforce 1,gf" d64 $(B)/galaforce1.d64 -write $(INTRO) galaforce -write $(PRG) game >/dev/null
+	$(RAD_D64) $(B)/galaforce1.d64 "galaforce 1,gf" $(INTRO) galaforce $(PRG) game
 	@echo "$(B)/galaforce1.d64: LOAD\"*\",8,1 then RUN (the loading screens, then the game)"
 
 # the release: the disk image (loading screens, then the game), the game alone, the README. No cheat keys in either.
@@ -149,6 +149,8 @@ ifndef RAD_PORT_MK
 release publish check-release:
 	@echo "$@: needs rad-tools (RAD_TOOLS=/path/to/rad-tools in tools.cfg, or a tools/rad-tools folder beside the ports)" >&2; exit 1
 endif
+# the disk image is written by rad-tools c64/d64.py (the bytes c1541 writes)
+RAD_D64 ?= $(error make d64 needs rad-tools with c64/d64.py (RAD_TOOLS=/path/to/rad-tools in tools.cfg))
 
 clean:
 	rm -rf $(B) Master-c64.mak.o intro/intro.o spritetest/sprtest.o
