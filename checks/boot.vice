@@ -1,0 +1,37 @@
+# Galaforce 1 (C64): the disk through the 1541 (true drive emulation), the six instruction pages, the loading picture, the loader,
+# the title, a game.   in this folder: ../rad-tools/c64/vice_check.py checks/boot.vice (check_ports.py --vice runs it after the build)
+# (A page draws in under the 5 frames of a press, so its wait_key starts while fire is still held: the pages after the first are
+# reached by frames, not "until wait_key".)
+boot build/galaforce1.d64
+until wait_key build/intro.lbl          # page 1 is up; wait_key wants the button let go, then pressed
+frames 20
+shot page1
+press fire 5
+frames 40
+shot page2
+press fire 5
+frames 40                               # page 3: the first pilot's briefing
+shot page3
+press fire 5
+frames 40
+shot page4
+press fire 5
+frames 40
+shot page5
+press fire 5
+frames 40
+shot page6
+press fire 5
+until wait_picture build/intro.lbl      # the loading picture
+frames 10
+shot picture
+until $0335                             # the intro's loader (copied to $0334, entered past its device byte) loads "game" through the 1541
+until title_wait_loop build/GalaForce1-c64.lbl   # the game, loaded: its title
+frames 30
+shot title dots 200
+press fire 5
+until game_loop build/GalaForce1-c64.lbl
+frames 60
+shot start dots 200
+frames 400
+shot play dots 200
